@@ -9,6 +9,11 @@ from .models import Country, Trip
 from .serializers import CountrySerializer, TripSerializer
 from .filters import TripFilter
 from .pagination import TripPagination
+from django.core.cache import cache
+from rest_framework.viewsets import ModelViewSet
+from rest_framework.response import Response
+from .models import Trip
+from .serializers import TripSerializer
 
 
 class CountryListCreateView(ListCreateAPIView):
@@ -61,3 +66,19 @@ def stats_view(request):
         'average_rating': round(stats['average_rating'] or 0, 2),
     })
 
+
+
+class TripViewSet(ModelViewSet):
+    queryset = Trip.objects.all()
+    serializer_class = TripSerializer
+
+    def list(self, request, *args, **kwargs):
+        key = f"trips:list:{request.get_full_path()}"  
+        data = cache.get(key)
+        if data is None:
+            print("CACHE MISS")
+            response = super().list(request, *args, **kwargs)
+            cache.set(key, response.data, 60 * 5) 
+            return response
+        print("CACHE HIT")
+        return Response(data)
